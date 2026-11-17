@@ -25,6 +25,14 @@ time.sleep(2)
 last_jump_time = 0
 is_jumping = False
 
+
+def to_rgb(pixel: Any) -> tuple[int, int, int]:
+    """把 getpixel/getcolors 的 int 或 tuple 統一成 (r, g, b)。"""
+    if isinstance(pixel, tuple):
+        return int(pixel[0]), int(pixel[1]), int(pixel[2])
+    return int(pixel), int(pixel), int(pixel)
+
+
 while True:
     current_time = time.time()
     
@@ -33,27 +41,18 @@ while True:
     im = ImageGrab.grab(bbox=bbox)
     
     # 2. 自動抓取當下左上角的像素作為「即時背景」
-    bg_pixel = im.getpixel((0, 0))
-    colors = im.getcolors()
+    bg_pixel = to_rgb(im.getpixel((0, 0)))
+    colors = im.getcolors() or []
     
     has_obstacle = False
-    if colors:
-        for count, color in colors:
-            # 排除背景色，且必須有超過 2 個像素點才算障礙物（抗雜訊）
-            if color != bg_pixel and count > 2:
-                try:
-                    # 日夜漸層色差判定（維持 > 3 的超高靈敏度）
-                    rdiff = abs(color[0] - bg_pixel[0])
-                    gdiff = abs(color[1] - bg_pixel[1])
-                    bdiff = abs(color[2] - bg_pixel[2])
-                    
-                    if rdiff > 3 or gdiff > 3 or bdiff > 3:
-                        has_obstacle = True
-                        break
-                except (TypeError, IndexError):
-                    if abs(color - bg_pixel) > 3:
-                        has_obstacle = True
-                        break
+    for count, color in colors:
+        # 排除背景色，且必須有超過 2 個像素點才算障礙物（抗雜訊）
+        if color != bg_pixel and count > 2:
+            rgb = to_rgb(color)
+            # 日夜漸層色差判定（維持 > 3 的超高靈敏度）
+            if any(abs(rgb[i] - bg_pixel[i]) > 3 for i in range(3)):
+                has_obstacle = True
+                break
                 
     # 3. 狀態機控制：達到最大大跳時間，強制放開 Space 準備落地
     if is_jumping and (current_time - last_jump_time > MAX_AIRTIME):
