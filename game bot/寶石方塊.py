@@ -21,6 +21,7 @@
 """
 
 from collections import Counter
+from typing import Any, cast
 
 import ctypes
 import sys
@@ -140,8 +141,9 @@ def kmeans_color(patch, k=3):
     """
     data = patch.reshape(-1, 3).astype(np.float32)
     criteria = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 20, 1.0)
+    # OpenCV 的 Python 介面允許 bestLabels 傳 None，型別標註卻要求陣列。
     _, labels, centers = cv2.kmeans(
-        data, k, None, criteria, 5, cv2.KMEANS_PP_CENTERS)
+        data, k, cast(Any, None), criteria, 5, cv2.KMEANS_PP_CENTERS)
 
     biggest = int(np.argmax(np.bincount(labels.ravel(), minlength=k)))
     pixel = centers[biggest].reshape(1, 1, 3).astype(np.uint8)
@@ -234,7 +236,7 @@ def identify(patch):
 
     distances = {name: hue_distance(h, center)
                  for name, center in HUE_CENTERS.items()}
-    color = min(distances, key=distances.get)
+    color = min(distances, key=lambda name: distances[name])
     if distances[color] > 18:
         return "unknown"
     return color
